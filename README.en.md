@@ -22,7 +22,7 @@ This repository contains two independent Maven projects:
 
 | Project | What it is | Documentation |
 |---|---|---|
-| [`sbj-util-client`](sbj-util-client) | The **library** (`io.github.programming0026.juniverse.client:juniverse-client-annotation`, version 2.0.0). | [README](sbj-util-client/README.en.md) |
+| [`sbj-util-client`](sbj-util-client) | The **library** (`io.github.programming0026.juniverse.client:juniverse-client-annotation`, version 2.0.1). | [README](sbj-util-client/README.en.md) |
 | [`sbj-util-client-example`](sbj-util-client-example) | An **example application** that consumes [DummyJSON](https://dummyjson.com) (products, authentication and images) with hexagonal architecture and SOLID principles. | [README](sbj-util-client-example/README.en.md) |
 
 ```mermaid
@@ -96,7 +96,7 @@ To use the library in your own project, after installing it add it as a dependen
 <dependency>
     <groupId>io.github.programming0026</groupId>
     <artifactId>sbj-util-client-annotation</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
 </dependency>
 ```
 
