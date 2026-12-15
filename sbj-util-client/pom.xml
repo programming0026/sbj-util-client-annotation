@@ -10,15 +10,15 @@
     </parent>
     <groupId>io.github.programming0026</groupId>
     <artifactId>sbj-util-client-annotation</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
     <name>sbj-util-client</name>
     <description>Declarative REST clients for Spring Boot with built-in Resilience4j resilience (circuit breaker, retry, rate limiter and time limiter).</description>
     <packaging>jar</packaging>
     <url>https://github.com/programming0026/sbj-util-client-annotation</url>
     <licenses>
         <license>
-            <name>MIT License</name>
-            <url>https://opensource.org/license/mit</url>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
             <distribution>repo</distribution>
         </license>
     </licenses>
