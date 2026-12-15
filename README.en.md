@@ -125,7 +125,7 @@ Each project is built separately (there is no parent POM). Install the library f
 sbj-util-client-annotation/
 ├── README.md                    This file (Spanish)
 ├── README.en.md                 This file (English)
-├── LICENSE                      MIT license
+├── LICENSE                      Apache v2.0 license
 ├── sbj-util-client/             The library
 │   ├── README.md                Full documentation and class diagram (Spanish)
 │   ├── README.en.md             Full documentation and class diagram (English)
@@ -139,4 +139,4 @@ sbj-util-client-annotation/
 
 ## License
 
-[MIT](LICENSE).
+[APACHE v2.0](LICENSE).
