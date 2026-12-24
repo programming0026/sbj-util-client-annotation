@@ -22,7 +22,7 @@ This repository contains two independent Maven projects:
 
 | Project | What it is | Documentation |
 |---|---|---|
-| [`sbj-util-client`](sbj-util-client) | The **library** (`io.github.programming0026.juniverse.client:juniverse-client-annotation`, version 2.0.1). | [README](sbj-util-client/README.en.md) |
+| [`sbj-util-client`](sbj-util-client) | The **library** (`io.github.programming0026:sbj-util-client-annotation`, version 2.0.1). | [README](sbj-util-client/README.en.md) |
 | [`sbj-util-client-example`](sbj-util-client-example) | An **example application** that consumes [DummyJSON](https://dummyjson.com) (products, authentication and images) with hexagonal architecture and SOLID principles. | [README](sbj-util-client-example/README.en.md) |
 
 ```mermaid
@@ -35,19 +35,20 @@ flowchart LR
 ## The library
 
 - **Spring Web annotations** (`@GetMapping`, `@PostMapping`, `@PathVariable`, `@RequestParam`,
-  `@RequestHeader`, `@RequestBody`, `@RequestPart`...). The library does not define its own HTTP annotations.
+  `@RequestHeader`, `@CookieValue`, `@RequestBody`, `@RequestPart`...). The library does not define its own HTTP annotations.
 - **Resilience with Resilience4j**: retries with exponential backoff, circuit breaker, rate limiter and time
   limit, per client. Non-idempotent requests (`POST`, `PATCH`) are retried only if the connection was never
-  established, so operations are not duplicated.
+  established, so operations are not duplicated. Also per-method settings (`@MethodConfig`) and `fallback`
+  classes.
 - **Integrates with Spring Boot**: auto-configuration (no need for `@EnableRestHttpClients`), `${...}`
-  placeholders from `application.properties`, the application's Jackson, per-client interceptors and optional
-  Micrometer metrics.
+  placeholders from `application.properties`, the application's Jackson (customizable per client), per-client
+  interceptors and request logging, optional Micrometer metrics and AOT hints for native images (GraalVM).
 - **Fails at startup, not in production**: each client is validated when the context is created (URL,
   mappings, unannotated parameters, path variables) with messages that say what to fix.
 - **Flexible return types and parameters**: generics (`List<T>`), `ResponseEntity<T>`, `void`, lists, arrays
-  and `Map` as parameters, and file uploads with `MultipartFile`.
+  and `Map` as parameters, file uploads with `MultipartFile` and progressive downloads with `InputStream`.
 - **Robust HTTP client**: Apache HttpClient 5 with a connection pool, connect and read timeouts, and
-  configurable SSL (keystore and truststore).
+  configurable SSL (keystore and truststore), redirects and proxy.
 - **No extra dependencies**: it does not drag Tomcat, Spring MVC or Spring Cloud into the applications that
   use it.
 

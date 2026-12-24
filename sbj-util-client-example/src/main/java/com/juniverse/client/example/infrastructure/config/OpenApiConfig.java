@@ -44,7 +44,7 @@ public class OpenApiConfig {
                                 To try the authenticated endpoint: call **POST /api/auth/login** with \
                                 `emilys` / `emilyspass`, click **Authorize** and paste the access token.
                                 DummyJSON simulates creating, modifying and deleting products: it stores nothing.""")
-                        .license(new License().name("MIT License").url("https://opensource.org/license/mit")))
+                        .license(new License().name("Apache License, Version 2.0").url("https://www.apache.org/licenses/LICENSE-2.0")))
                 .externalDocs(new ExternalDocumentation()
                         .description("DummyJSON documentation")
                         .url("https://dummyjson.com/docs"))

@@ -43,7 +43,7 @@ class OpenApiDocumentationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.openapi").value(containsString("3.")))
                 .andExpect(jsonPath("$.info.title").value("sbj-util-client-example"))
-                .andExpect(jsonPath("$.info.license.name").value("MIT License"))
+                .andExpect(jsonPath("$.info.license.name").value("Apache License, Version 2.0"))
                 .andExpect(jsonPath("$.tags[*].name").value(containsInAnyOrder("Products", "Authentication", "Images")));
     }
 
