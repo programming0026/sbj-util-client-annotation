@@ -285,6 +285,7 @@ Everything is configured in `@RestHttpClient`:
 
 | Attribute | Default | Description |
 |---|---|---|
+| `name` | `""` | Client and bean name; empty uses the interface name. |
 | `url` | `""` | Base URL of the service. |
 | `type` | `REST_CLIENT` | `REST_CLIENT` or `REST_TEMPLATE`. |
 | `connectTimeout` | `5000` | Maximum time to open the TCP connection and to obtain a free connection from the pool (ms). |
@@ -293,7 +294,7 @@ Everything is configured in `@RestHttpClient`:
 | `maxConnectionsPerRoute` | `20` | Connections per route. |
 | `connectionTimeToLive` | `-1` | Connection time to live (ms); `-1` for no limit. |
 | `ssl` | `@SSLConfig` | Keystore and truststore. |
-| `followRedirects`, `maxRedirects` | `boolean`, `int` | Whether redirects are followed (`true`) and how many (50). |
+| `followRedirects`, `maxRedirects` | `true`, `50` | Whether redirects are followed and how many (`maxRedirects` below 1 fails at startup). |
 | `proxy` | `@ProxyConfig` | HTTP/HTTPS proxy with authentication and `nonProxyHosts`. |
 | `retry`, `circuitBreaker`, `rateLimiter`, `timeLimiter` | | Resilience (see below). |
 | `errorHandler` | `DefaultErrorHandler` | Handling of error responses. |
@@ -320,7 +321,8 @@ public interface PaymentsClient {
 
 - Resolved: all text attributes of `@RestHttpClient` and its nested annotations (`name`, `url`, `@SSLConfig`
   paths and passwords), `basePackages` of `@EnableRestHttpClients`, and on methods `path`, `headers`,
-  `produces`, `consumes` and the `defaultValue` of `@RequestParam`/`@RequestHeader`.
+  `params`,
+  `produces`, `consumes` and the `defaultValue` of `@RequestParam`/`@RequestHeader`/`@CookieValue`.
 - A placeholder with no value and no default makes startup fail (like `@Value`).
 - Numeric or boolean attributes (timeouts, `maxRetries`, `enabled`, etc.) do not support placeholders because
   Java requires constants of that type in annotations.
@@ -341,6 +343,15 @@ through the circuit breaker, consumes a rate limiter permit and has its own time
         timeLimiter = @TimeLimiterConfig(enabled = true, timeout = 2000))
 public interface PaymentsClient { ... }
 ```
+
+Default values of each annotation:
+
+| Annotation | Attributes (default value) |
+|---|---|
+| `@RetryConfig` | `maxRetries` (3), `retryDelay` (1000 ms), `exponentialBackoffMultiplier` (2.0), `retryNonIdempotent` (`false`) |
+| `@CircuitBreakerConfig` | `enabled` (`false`), `failureRateThreshold` (50 %), `slidingWindowSize` (100 calls), `minimumNumberOfCalls` (10), `waitDurationInOpenState` (60000 ms), `permittedNumberOfCallsInHalfOpenState` (5) |
+| `@RateLimiterConfig` | `enabled` (`false`), `limitForPeriod` (100), `limitRefreshPeriod` (1000 ms), `timeoutDuration` (5000 ms waiting for a permit) |
+| `@TimeLimiterConfig` | `enabled` (`false`), `timeout` (30000 ms) |
 
 - **Retry:** always active. `maxRetries` is the total number of attempts (including the first one). HTTP
   errors are retried only if `ErrorHandler.shouldRetry` allows it; timeouts and network errors always are.
@@ -531,7 +542,8 @@ public class CatalogFallback implements CatalogClient {
 - **When it is not:** `4xx` and usage errors (a missing required parameter, a body that cannot be converted)
   are always propagated; a fallback must not hide the caller's errors.
 - **What it must be:** a concrete class implementing the client interface; otherwise the client does not
-  start. Each method serves the interface method with the same signature, with the same arguments.
+  start. Each method serves the interface method with the same signature, with the same arguments. Declare it
+  `public`: it is invoked by reflection.
 - **How it is created:** like the `errorHandler`: the single bean of that type or an instance with dependency
   injection. Do not annotate it with `@Component` if it implements the client interface: there would be two
   beans of that type and injecting the client would be ambiguous.
@@ -570,7 +582,7 @@ public class CatalogFallback implements CatalogClient {
   `ResponseEntity<T>` to read the status and the `Location` header. A circular redirect (A → A) fails without
   reaching the maximum.
 - **Proxy:** enabled only if `host` is not empty, so with placeholders (`${proxy.host:}`) it can be left
-  undefined in environments that do not use it. `port` is text (between 1 and 65535) to support placeholders;
+  undefined in environments that do not use it. `port` is text (between 1 and 65535) to support placeholders (`8080` by default);
   `scheme` is `http` (default) or `https` and is the protocol used to talk to the proxy, not that of the target
   service.
 - **Authentication:** with `username`, basic authentication against the proxy is used (sent on receiving the
@@ -698,7 +710,7 @@ class OrdersServiceTest {
 - `bufferContent()` and `ignoreExpectOrder()` apply to all servers (call them when declaring the bean).
 - Copy the class into your tests (code below). It is not shipped in the library jar, so that the library does
   not depend on `spring-test` in production; the original, with Javadoc and tests, is in the repository:
-  `sbj-util-client/src/test/java/com/juniverse/client/testing/MockRestHttpClients.java`.
+  `sbj-util-client/src/test/java/io/github/programming0026/juniverse/client/testing/MockRestHttpClients.java`.
 - Do not combine it with Boot's `MockServerRestClientCustomizer` in the same test: both try to replace the
   request factory of the same client.
 
@@ -744,7 +756,7 @@ public class MockRestHttpClients implements RestHttpClientCustomizer {
         MockRestServiceServer server = servers.get(clientName);
         if (server == null) {
             throw new IllegalStateException("There is no mocked client named '" + clientName
-                    + "'. Known clients: " + new TreeSet<>(servers.keySet()));
+                    + "'. Known clients: " + clientNames());
         }
         return server;
     }
@@ -753,6 +765,10 @@ public class MockRestHttpClients implements RestHttpClientCustomizer {
         RestHttpClient annotation = clientInterface.getAnnotation(RestHttpClient.class);
         return server(annotation == null || annotation.name().isEmpty()
                 ? clientInterface.getSimpleName() : annotation.name());
+    }
+
+    public Set<String> clientNames() {
+        return new TreeSet<>(servers.keySet());
     }
 
     public void verify() {
@@ -842,9 +858,8 @@ Set rest-http-client.request-factory-override=allow to accept it (currently 'aut
 
 The library includes a Spring AOT processor (`META-INF/spring/aot.factories`) that, when compiling with
 `spring-boot:process-aot` or with the `native` profile, declares the hints for each client: the interface
-proxy, reflection on its methods and annotations, the `errorHandler`, `interceptors` and `fallback` classes,
-and the return and `@RequestBody` types for Jackson. Nothing needs to be configured.
-
+proxy, reflection on its methods and annotations, the `errorHandler`, `interceptors`, `jsonConfig` and
+`fallback` classes, and the return and parameter types for Jackson. Nothing needs to be configured.
 
 ## Architecture
 
@@ -879,6 +894,8 @@ classDiagram
         TimeLimiterConfig timeLimiter
         Class~ErrorHandler~ errorHandler
         Class~ClientHttpRequestInterceptor~[] interceptors
+        boolean logging
+        Class~JsonMapperConfigurer~ jsonConfig
         Class fallback
     }
     class MethodConfig {
@@ -990,6 +1007,8 @@ classDiagram
         -String clientName
         -RequestFactoryOverridePolicy policy
         +customize(RestClient.Builder, RestClientCustomizer)
+        +customizeBuilder(RestClient.Builder, Consumer, String)
+        +customizeTemplate(RestTemplate, Consumer, String)
         +guardTemplate(RestTemplate, ClientHttpRequestFactory)
     }
     class RequestFactoryOverridePolicy {
@@ -1014,7 +1033,7 @@ classDiagram
         +isStreaming() boolean
     }
     class ResponseInputStream {
-        <<package-private>>
+        <<FilterInputStream>>
         +close()
     }
     class ParameterBinding {
@@ -1071,6 +1090,7 @@ classDiagram
     class MockRestHttpClients {
         +server(String) MockRestServiceServer
         +server(Class) MockRestServiceServer
+        +clientNames() Set~String~
         +verify()
         +reset()
     }
@@ -1098,6 +1118,20 @@ classDiagram
     class RuntimeException
 
     %% ---------- Relationships ----------
+    class JsonMapperConfigurer {
+        <<interface>>
+        +configure(JsonMapper.Builder)
+    }
+    class RequestLoggingInterceptor {
+        +describe(URI)$ String
+    }
+    class RestHttpClientAotProcessor
+    class RestHttpClientRuntimeHints {
+        +register(RuntimeHints, Class)$
+    }
+    RestHttpClient ..> JsonMapperConfigurer : jsonConfig
+    RestHttpClientFactoryBean ..> RequestLoggingInterceptor : if logging = true
+    RestHttpClientAotProcessor ..> RestHttpClientRuntimeHints : registers hints per client
     MockRestHttpClients ..|> RestHttpClientCustomizer
     RestHttpClientFactoryBean ..> RestHttpClientCustomizer : applies the beans
     EnableRestHttpClients ..> RestHttpClientRegistrar : @Import
@@ -1161,7 +1195,8 @@ classDiagram
    - it creates the HTTP pool with `RestClientUtil`, which uses `SSLUtil`, and on top of it the `RestClient`
      (with the application's `RestClientCustomizer`s, guarded by `RequestFactoryGuard`) or the `RestTemplate`
      (with its `RestTemplateBuilder`);
-   - it obtains the `ErrorHandler`;
+   - it obtains the `ErrorHandler`, the `fallback`, the `JsonMapperConfigurer` and the `interceptors` (with
+     `logging = true` a `RequestLoggingInterceptor` goes first);
    - it creates the proxy, backed by a `RestHttpClientInvocationHandler`, which validates the URL and analyzes
      each method into a `MethodMetadata` (HTTP method, path, fixed headers and params, one `ParameterBinding`
      per parameter and the response type). An error here stops startup.
@@ -1174,6 +1209,7 @@ classDiagram
    RateLimiter → TimeLimiter. The Resilience4j instances are created by `CircuitBreakerUtil`.
 3. If the response is an HTTP error, `ErrorHandler.handleError` decides which exception is thrown. Successful
    responses are converted to the method's return type.
+4. If the service is unavailable and there is a `fallback`, the matching fallback method answers.
 
 **When the context closes**
 
@@ -1197,3 +1233,4 @@ mvn checkstyle:check               # checkstyle only
 - The `test` phase fails if complexity coverage (JaCoCo) is below 80 %.
 - Checkstyle (`config/checkstyle.xml`) fails on warnings: lines of at most 120 characters, mandatory Javadoc,
   no tabs and no `*` imports.
+- `mvn verify` also builds the sources and Javadoc jars.

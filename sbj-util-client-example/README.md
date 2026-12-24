@@ -9,7 +9,7 @@ clientes declarativos, y está organizada con **arquitectura hexagonal** y princ
 ## Requisitos
 
 - Java 21 y Maven 3.9+
-- La librería instalada en el repositorio local de Maven (el ejemplo depende de `juniverse-client-annotation:2.0.0`):
+- La librería instalada en el repositorio local de Maven (el ejemplo depende de `io.github.programming0026:sbj-util-client-annotation:2.0.1`):
 
 ```bash
 cd ../sbj-util-client
@@ -156,8 +156,11 @@ paquete de la aplicación.
 @RestHttpClient(
         name = "dummyJsonProducts",
         url = "${dummyjson.base-url}/products",           // placeholder resuelto desde application.properties
+        connectTimeout = 3000,
+        readTimeout = 10000,
         retry = @RetryConfig(maxRetries = 3, retryDelay = 300),
-        circuitBreaker = @CircuitBreakerConfig(enabled = true, minimumNumberOfCalls = 10),
+        circuitBreaker = @CircuitBreakerConfig(enabled = true, slidingWindowSize = 20, minimumNumberOfCalls = 10,
+                failureRateThreshold = 50, waitDurationInOpenState = 30000),
         timeLimiter = @TimeLimiterConfig(enabled = true, timeout = 15000),
         interceptors = LoggingInterceptor.class)           // interceptor propio, con inyección de dependencias
 public interface ProductsApi {
@@ -177,8 +180,10 @@ Lo que se aprovecha de la librería:
   `@RequestHeader`) y parámetros opcionales (`required = false`).
 - **Genéricos y `ResponseEntity<T>`** como tipo de retorno: `List<CategoryDto>` y `ResponseEntity<byte[]>`
   (las imágenes conservan su tipo de contenido).
-- **Resiliencia**: reintentos, circuit breaker y límite de tiempo. Los `POST` de `/auth` y de crear producto no
-  son idempotentes, así que solo se reintentan si la conexión ni siquiera se estableció.
+- **Resiliencia** ajustada por cliente: productos usa reintentos, circuit breaker y límite de tiempo;
+  autenticación, reintentos y circuit breaker; imágenes, solo reintentos. Los `POST` de `/auth`, el `POST` de crear
+  producto y el `PATCH` de modificarlo no son idempotentes, así que solo se reintentan si la conexión ni siquiera
+  se estableció.
 - **Validación al arrancar**: si una interfaz está mal declarada, la aplicación no arranca.
 - **Interceptor por cliente** (`LoggingInterceptor`): registra método, URL, estado y duración, sin tocar
   cabeceras ni cuerpos para no filtrar tokens.
@@ -188,8 +193,8 @@ Lo que se aprovecha de la librería:
 
 - Los campos numéricos de los DTO son tipos envoltorio (`Long`, `Double`, `Integer`): DummyJSON omite campos en
   las respuestas de crear y modificar, y Jackson 3 rechaza un primitivo ausente.
-- Un `400` al iniciar sesión significa credenciales inválidas; un `403` al renovar significa token inválido. El
-  adaptador traduce cada código a su significado de negocio.
+- Un `400` al iniciar sesión significa credenciales inválidas; un `400`, `401` o `403` al renovar significa token
+  inválido. El adaptador traduce cada código a su significado de negocio.
 - Ante tamaños o colores inválidos, el servicio de imágenes responde una página HTML. Por eso el dominio los
   valida antes de llamarlo (`ImageSpec`).
 

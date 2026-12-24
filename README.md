@@ -21,7 +21,7 @@ Este repositorio contiene dos proyectos Maven independientes:
 
 | Proyecto | Qué es | Documentación |
 |---|---|---|
-| [`sbj-util-client`](sbj-util-client) | La **librería** (`io.github.programming0026.juniverse.client:juniverse-client-annotation`, versión 2.0.1). | [README](sbj-util-client/README.md) |
+| [`sbj-util-client`](sbj-util-client) | La **librería** (`io.github.programming0026:sbj-util-client-annotation`, versión 2.0.1). | [README](sbj-util-client/README.md) |
 | [`sbj-util-client-example`](sbj-util-client-example) | Una **aplicación de ejemplo** que consume [DummyJSON](https://dummyjson.com) (productos, autenticación e imágenes) con arquitectura hexagonal y principios SOLID. | [README](sbj-util-client-example/README.md) |
 
 ```mermaid
@@ -34,19 +34,19 @@ flowchart LR
 ## La librería
 
 - **Anotaciones de Spring Web** (`@GetMapping`, `@PostMapping`, `@PathVariable`, `@RequestParam`,
-  `@RequestHeader`, `@RequestBody`, `@RequestPart`...). La librería no define anotaciones HTTP propias.
+  `@RequestHeader`, `@CookieValue`, `@RequestBody`, `@RequestPart`...). La librería no define anotaciones HTTP propias.
 - **Resiliencia con Resilience4j**: reintentos con backoff exponencial, circuit breaker, rate limiter y límite de
   tiempo, por cliente. Las peticiones no idempotentes (`POST`, `PATCH`) solo se reintentan si la conexión no llegó a
-  establecerse, para no duplicar operaciones.
+  establecerse, para no duplicar operaciones. Además, ajustes por método (`@MethodConfig`) y clases `fallback`.
 - **Se integra con Spring Boot**: autoconfiguración (no hace falta `@EnableRestHttpClients`), placeholders
-  `${...}` desde `application.properties`, el Jackson de la aplicación, interceptores por cliente y métricas de
-  Micrometer opcionales.
+  `${...}` desde `application.properties`, el Jackson de la aplicación (personalizable por cliente), interceptores
+  y registro de peticiones por cliente, métricas de Micrometer opcionales y hints AOT para imagen nativa (GraalVM).
 - **Falla al arrancar, no en producción**: cada cliente se valida al crear el contexto (URL, mappings, parámetros sin
   anotar, variables de la ruta) con mensajes que dicen qué corregir.
 - **Retornos y parámetros flexibles**: genéricos (`List<T>`), `ResponseEntity<T>`, `void`, listas, arreglos y `Map`
-  en parámetros, y subida de archivos con `MultipartFile`.
+  en parámetros, subida de archivos con `MultipartFile` y descargas progresivas con `InputStream`.
 - **Cliente HTTP robusto**: Apache HttpClient 5 con pool de conexiones, timeouts de conexión y lectura, y SSL
-  (keystore y truststore) configurables.
+  (keystore y truststore), redirecciones y proxy configurables.
 - **Sin dependencias de más**: no arrastra Tomcat, Spring MVC ni Spring Cloud a las aplicaciones que la usan.
 
 Detalle completo (todas las opciones, ejemplos y el diagrama de clases) en el
